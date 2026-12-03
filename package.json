@@ -1,0 +1,15 @@
+{
+  "name": "flux-coingecko",
+  "version": "0.1.0",
+  "description": "FLUX Trade Guard and FLUX Hidden Cost: Solana trade checks and swap-cost reports grounded in CoinGecko's onchain data.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "bin": { "flux": "src/cli.js" },
+  "scripts": {
+    "guard": "node src/cli.js guard",
+    "hidden-cost": "node src/cli.js hidden-cost",
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}

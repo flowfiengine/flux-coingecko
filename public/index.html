@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLUX × CoinGecko</title>
+<style>
+  :root { --bg:#0b0b10; --card:#14141c; --line:#262633; --text:#f2f2f7; --muted:#9a9aab; --violet:#8b5cf6; --go:#34d399; --caution:#fbbf24; --stop:#fb7185; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 16px 64px; }
+  .eyebrow { font: 11px ui-monospace, monospace; letter-spacing:.18em; text-transform:uppercase; color:var(--violet); }
+  h1 { font-size: 30px; margin: 8px 0 4px; } h2 { font-size: 13px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin: 28px 0 10px; }
+  p.lead { color: var(--muted); max-width: 680px; margin: 0; }
+  .tabs { display:flex; gap:8px; margin: 24px 0 12px; } .tabs button { background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:6px 14px; cursor:pointer; }
+  .tabs button[aria-selected="true"] { color:var(--text); border-color:var(--violet); }
+  form { display:flex; flex-wrap:wrap; gap:8px; } input { flex:1 1 280px; min-width:0; background:#101018; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:10px 12px; font: 13px ui-monospace, monospace; }
+  input.small { flex: 0 1 110px; } button.go { background:var(--violet); color:white; border:0; border-radius:8px; padding:10px 16px; font-weight:600; cursor:pointer; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .grid { display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .big { font-size: 28px; font-weight:600; } .muted { color:var(--muted); font-size: 13px; }
+  .verdict { font-size: 40px; font-weight: 700; } .GO { color:var(--go); } .CAUTION { color:var(--caution); } .STOP { color:var(--stop); }
+  table { width:100%; border-collapse: collapse; font-size: 13px; } th, td { text-align:left; padding: 8px 10px; border-top:1px solid var(--line); } th { color:var(--muted); font-weight:400; }
+  td.num, th.num { text-align:right; font-family: ui-monospace, monospace; } .scroll { overflow-x:auto; }
+  a { color: inherit; } a:hover { color: var(--violet); }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12px; }
+  .pos { color: var(--stop); } .neg { color: var(--go); }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">FLUX × CoinGecko</div>
+  <h1>Proof before the trade, and after it.</h1>
+  <p class="lead">Trade Guard answers GO, CAUTION or STOP before a Solana buy, with every number sourced. Hidden Cost shows what a wallet's swaps really cost against CoinGecko's market price at that minute.</p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="guard">Trade Guard</button>
+    <button role="tab" aria-selected="false" data-tab="cost">Hidden Cost</button>
+  </div>
+
+  <section id="guard">
+    <form id="guardForm">
+      <input name="mint" placeholder="Token mint, e.g. JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" aria-label="Token mint" spellcheck="false" autocomplete="off" required>
+      <input class="small" name="usd" value="100" inputmode="decimal" aria-label="Buy size in USD">
+      <button class="go">Check buy</button>
+    </form>
+    <div id="guardOut"></div>
+  </section>
+
+  <section id="cost" hidden>
+    <form id="costForm">
+      <input name="wallet" placeholder="Solana wallet address" aria-label="Solana wallet address" spellcheck="false" autocomplete="off" required>
+      <button class="go">Check wallet</button>
+    </form>
+    <div id="costOut"></div>
+  </section>
+
+  <footer>
+    <p><a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Market data by CoinGecko</a>. Quotes by Jupiter. Swaps read from Solana.</p>
+    <p>Read only: FLUX never signs or places a trade. Not financial advice, DYOR.</p>
+  </footer>
+</main>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = v => `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const price = v => v >= 1 ? `$${v.toFixed(v >= 1000 ? 0 : 2)}` : `$${Number(v.toPrecision(4))}`;
+const short = s => `${s.slice(0, 4)}…${s.slice(-4)}`;
+
+document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+  document.getElementById("guard").hidden = b.dataset.tab !== "guard";
+  document.getElementById("cost").hidden = b.dataset.tab !== "cost";
+}));
+
+async function get(url, out) {
+  out.innerHTML = `<p class="muted">Reading CoinGecko…</p>`;
+  const res = await fetch(url).catch(() => null);
+  const body = res ? await res.json().catch(() => null) : null;
+  if (!res || !res.ok || !body) { out.innerHTML = `<p class="muted">${esc(body?.error ?? "Couldn't read that right now. Try again in a minute.")}</p>`; return null; }
+  return body;
+}
+
+document.getElementById("guardForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = new FormData(e.target), out = document.getElementById("guardOut");
+  const g = await get(`/api/guard?mint=${encodeURIComponent(f.get("mint").trim())}&usd=${encodeURIComponent(f.get("usd"))}`, out);
+  if (!g) return;
+  out.innerHTML = `
+    <h2>Verdict</h2>
+    <div class="card"><div class="verdict ${esc(g.verdict)}">${esc(g.verdict)}</div><p>${esc(g.headline)}</p>
+      ${g.reasons.length ? `<ul>${g.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}</div>
+    <h2>Every number, with its source</h2>
+    <div class="card scroll"><table><tbody>${g.evidence.map(e => `<tr><td>${esc(e.label)}</td><td class="num">${esc(e.value)}</td><td><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.source)}</a></td></tr>`).join("")}</tbody></table></div>
+    <p class="muted">${esc(g.attribution)}</p>`;
+});
+
+document.getElementById("costForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = new FormData(e.target), out = document.getElementById("costOut");
+  const r = await get(`/api/hidden-cost?wallet=${encodeURIComponent(f.get("wallet").trim())}`, out);
+  if (!r) return;
+  const row = s => `<tr>
+    <td><a href="https://solscan.io/tx/${esc(s.signature)}" target="_blank" rel="noopener">${new Date(s.time * 1000).toISOString().slice(0, 16).replace("T", " ")}</a></td>
+    <td>${s.side.toUpperCase()}</td><td>${esc(short(s.mint))}</td>
+    <td class="num">${s.valueUsd === null ? "n/a" : usd(s.valueUsd)}</td>
+    <td class="num">${s.fillPriceUsd === null ? "n/a" : price(s.fillPriceUsd)}</td>
+    <td class="num">${s.marketPriceUsd === null ? "n/a" : s.pool ? `<a href="https://www.geckoterminal.com/solana/pools/${esc(s.pool)}" target="_blank" rel="noopener">${price(s.marketPriceUsd)}</a>` : price(s.marketPriceUsd)}</td>
+    <td class="num ${s.costUsd > 0 ? "pos" : "neg"}">${s.costUsd === null ? "couldn't price" : `${usd(s.costUsd)} (${s.costPct > 0 ? "+" : ""}${s.costPct}%)`}</td></tr>`;
+  out.innerHTML = `
+    <h2>Result</h2>
+    <div class="grid">
+      <div class="card"><div class="muted">Hidden cost</div><div class="big ${r.hiddenCostUsd > 0 ? "pos" : "neg"}">${usd(r.hiddenCostUsd)}</div><div class="muted">Paid over CoinGecko's price across ${r.priced} priced swap(s).</div></div>
+      <div class="card"><div class="muted">Of the volume</div><div class="big">${r.hiddenCostPct === null ? "n/a" : r.hiddenCostPct + "%"}</div><div class="muted">On ${usd(r.volumeUsd)} traded.</div></div>
+      <div class="card"><div class="muted">Network fees</div><div class="big">${usd(r.feesUsd)}</div><div class="muted">Counted apart.</div></div>
+      <div class="card"><div class="muted">Swaps read</div><div class="big">${r.swaps.length}</div><div class="muted">${r.unpriced ? `${r.unpriced} couldn't be priced, left out of the totals.` : "All priced."}</div></div>
+    </div>
+    <h2>Every swap, newest first</h2>
+    ${r.swaps.length ? `<div class="card scroll"><table><thead><tr><th>When (Solscan)</th><th>Side</th><th>Token</th><th class="num">Value</th><th class="num">Your fill</th><th class="num">Market (CoinGecko)</th><th class="num">Hidden cost</th></tr></thead><tbody>${r.swaps.map(row).join("")}</tbody></table></div>`
+      : `<p class="muted">No swaps against SOL, USDC or USDT in this wallet's latest transactions.</p>`}
+    <p class="muted">${esc(r.attribution)}. Market price = the open of CoinGecko's minute candle for the token's most traded pool, in the minute of the swap.</p>`;
+});
+</script>
+</body>
+</html>

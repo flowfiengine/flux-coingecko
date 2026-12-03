@@ -115,7 +115,13 @@ test/                node:test, offline, real response shapes
 
 ## Screenshots
 
-_(added before submission)_
+**FLUX Hidden Cost** on flowfiengine.app: a real wallet's latest 15 swaps, each fill against CoinGecko's minute price.
+
+![FLUX Hidden Cost: hidden cost, network fees, costliest fills and every swap priced against CoinGecko](docs/hidden-cost.jpg)
+
+**FLUX Trade Guard** proof page for a $100 buy of JUP: every number with its source. In FlowFi the verdict also counts FlowFi's own signals (here its trust score and LIVE map), so it can be stricter than this repo's CoinGecko-only answer (CAUTION for the same buy); it never goes lower.
+
+![FLUX Trade Guard: STOP for a $100 buy of JUP, with CoinGecko and Jupiter evidence](docs/trade-guard.jpg)
 
 ## Attribution and disclaimer
 

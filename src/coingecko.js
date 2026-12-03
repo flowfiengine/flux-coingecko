@@ -4,26 +4,48 @@ const PRO = "https://pro-api.coingecko.com/api/v3/onchain";
 const PUBLIC = "https://api.geckoterminal.com/api/v2";
 
 const cache = new Map();
+const inFlight = new Map();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/** GET one onchain path. Returns the JSON, or null on any failure (never throws). Cached for `ttlSeconds`. */
+async function fetchJson(url, key) {
+  // The public API answers 429 when its per-minute limit is hit: wait as asked (or 2 s, then 4 s) and try twice more.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { accept: "application/json", ...(key ? { "x-cg-pro-api-key": key } : {}) },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.status === 429 && attempt < 2) {
+        const wait = Number(res.headers.get("retry-after"));
+        await sleep(Number.isFinite(wait) && wait > 0 ? Math.min(wait, 30) * 1000 : 2000 * 2 ** attempt);
+        continue;
+      }
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** GET one onchain path. Returns the JSON, or null on any failure (never throws). Cached for `ttlSeconds`; the same
+ * path asked twice at once is fetched once. */
 export async function cg(path, ttlSeconds = 60) {
   const key = process.env.COINGECKO_API_KEY?.trim();
   const url = `${key ? PRO : PUBLIC}${path}`;
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < ttlSeconds * 1000) return hit.json;
-  try {
-    const res = await fetch(url, {
-      headers: { accept: "application/json", ...(key ? { "x-cg-pro-api-key": key } : {}) },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    cache.set(url, { at: Date.now(), json });
-    if (cache.size > 2000) cache.delete(cache.keys().next().value);
+  if (inFlight.has(url)) return inFlight.get(url);
+  const p = fetchJson(url, key).then(json => {
+    inFlight.delete(url);
+    if (json !== null) {
+      cache.set(url, { at: Date.now(), json });
+      if (cache.size > 2000) cache.delete(cache.keys().next().value);
+    }
     return json;
-  } catch {
-    return null;
-  }
+  });
+  inFlight.set(url, p);
+  return p;
 }
 
 export const usingKey = () => Boolean(process.env.COINGECKO_API_KEY?.trim());

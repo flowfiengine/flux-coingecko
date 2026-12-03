@@ -67,7 +67,7 @@ export async function readHiddenCost(wallet) {
   const swaps = txs.map(t => parseSwap(t, wallet)).filter(Boolean).slice(0, usingKey() ? 15 : 5);
   const mints = [...new Set(swaps.map(s => s.mint))];
   const pools = new Map(await Promise.all([SOL_MINT, ...mints].map(async m => [m, parseTopPool(await tokenPools(m))?.address ?? null])));
-  const priced = await inBatches(swaps, 4, async s => {
+  const priced = await inBatches(swaps, usingKey() ? 4 : 1, async s => {
     const [token, sol] = await Promise.all([priceAt(pools.get(s.mint), s.mint, s.time), priceAt(pools.get(SOL_MINT), SOL_MINT, s.time)]);
     return priceSwap(s, token, sol, pools.get(s.mint) ?? null);
   });

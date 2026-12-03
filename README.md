@@ -27,11 +27,14 @@ npm start                     # web app on http://localhost:3000
 
 Add `--json` to either command for machine-readable output (what an agent would read).
 
+Tip: the keyless public API limits each IP to about 30 calls a minute, and shared cloud IPs are often already over it (you'll see "couldn't price"). A free [CoinGecko Demo key](https://www.coingecko.com/en/api/pricing) with `COINGECKO_API_PLAN=demo` avoids that.
+
 ### Environment
 
 | Variable | Needed? | What it does |
 |---|---|---|
 | `COINGECKO_API_KEY` | Optional | Uses `pro-api.coingecko.com` with your key. Without it, the public GeckoTerminal API is used (same data, about 30 calls a minute, so Hidden Cost prices 5 swaps instead of 15). |
+| `COINGECKO_API_PLAN` | Optional | `demo` if your key is a free CoinGecko Demo key (uses `api.coingecko.com`), otherwise paid plans use `pro-api.coingecko.com`. |
 | `SOLANA_RPC_URL` | Optional | Any Solana JSON-RPC endpoint. Default: `https://solana-rpc.publicnode.com`. |
 | `PORT` | Optional | Port for `npm start`. Default 3000. |
 

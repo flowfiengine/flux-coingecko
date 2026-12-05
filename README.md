@@ -119,9 +119,9 @@ test/                node:test, offline, real response shapes
 
 ![FLUX Hidden Cost: hidden cost, network fees, costliest fills and every swap priced against CoinGecko](docs/hidden-cost.jpg)
 
-**FLUX Trade Guard** proof page for a $100 buy of JUP: every number with its source. In FlowFi the verdict also counts FlowFi's own signals (here its trust score and LIVE map), so it can be stricter than this repo's CoinGecko-only answer (CAUTION for the same buy); it never goes lower.
+**FLUX Trade Guard** proof page for a $100 buy of JUP: CAUTION (the 10 biggest wallets hold 65% of supply), with every number and its source.
 
-![FLUX Trade Guard: STOP for a $100 buy of JUP, with CoinGecko and Jupiter evidence](docs/trade-guard.jpg)
+![FLUX Trade Guard: CAUTION for a $100 buy of JUP, with CoinGecko and Jupiter evidence](docs/trade-guard.jpg)
 
 ## Attribution and disclaimer
 
